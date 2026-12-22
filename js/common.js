@@ -1,7 +1,7 @@
 // CF Academy — shared website code (home, about, contact):
 // header + mobile menu, scroll progress, reveal-on-scroll, count-up numbers,
 // contact details from site-config, toast. Page scripts import the helpers.
-import { SITE } from "./site-config.js?v=202611042050";
+import { SITE } from "./site-config.js?v=202612221210";
 
 export const $ = (s, r = document) => r.querySelector(s);
 export const $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -14,6 +14,21 @@ export const reduceMotion = !!(window.matchMedia && window.matchMedia("(prefers-
 export function idle(fn) {
   if ("requestIdleCallback" in window) requestIdleCallback(fn, { timeout: 1500 });
   else setTimeout(fn, 200);
+}
+
+// Google Analytics events. Never pass names, phone numbers or message text here.
+export function track(event, params) {
+  try { if (typeof window.gtag === "function") window.gtag("event", event, params || {}); } catch (e) { /* ignore */ }
+}
+// Every call and WhatsApp link on the page → call_click / whatsapp_click
+function initTracking() {
+  document.addEventListener("click", (e) => {
+    const a = e.target.closest && e.target.closest("a[href]");
+    if (!a || a.id === "doneWa") return;                          // same booking again, already counted
+    const where = a.classList.contains("float-btn") ? "floating_button" : "page";
+    if (a.href.startsWith("tel:")) track("call_click", { button_location: where });
+    else if (a.href.startsWith("https://wa.me/")) track("whatsapp_click", { button_location: where });
+  });
 }
 
 let toastTimer = null;
@@ -177,6 +192,7 @@ function initBecomeTutor() {
     ].join("\n");
     const win = window.open(`https://wa.me/${SITE.whatsapp}?text=${encodeURIComponent(text)}`, "_blank");
     try { if (win) win.opener = null; } catch (err) { /* ignore */ }
+    track("tutor_application");
     form.reset();
     close();
     toast(win ? "Thank you! Please tap Send in WhatsApp." : "Please allow pop-ups to open WhatsApp.");
@@ -190,6 +206,7 @@ function init() {
   reveal($$(".reveal"));
   initCounts();
   initBecomeTutor();
+  initTracking();
 }
 if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init);
 else init();

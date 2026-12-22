@@ -1,9 +1,9 @@
 // CF Academy — home page: booking form, programmes, courses table, tutors, banners
-import { SITE, SUBJECTS, EXAMS, CLASSES, BOARDS, TIME_SLOTS, DAYS, PROGRAMS, CATEGORIES } from "./site-config.js?v=202611042050";
-import { createBooking, sendToSheet, makeBookingNo, isDemo, listBanners, listFeaturedTutors } from "./db.js?v=202611042050";
-import { $, $$, escAttr, toast, reveal, idle, reduceMotion } from "./common.js?v=202611042050";
-import { cld } from "./cloudinary.js?v=202611042050";
-import { avatarSVG } from "./avatars.js?v=202611042050";
+import { SITE, SUBJECTS, EXAMS, CLASSES, BOARDS, TIME_SLOTS, DAYS, PROGRAMS, CATEGORIES } from "./site-config.js?v=202612221210";
+import { createBooking, sendToSheet, makeBookingNo, isDemo, listBanners, listFeaturedTutors } from "./db.js?v=202612221210";
+import { $, $$, escAttr, toast, reveal, idle, reduceMotion, track } from "./common.js?v=202612221210";
+import { cld } from "./cloudinary.js?v=202612221210";
+import { avatarSVG } from "./avatars.js?v=202612221210";
 
 function fillSelect(sel, items, placeholder) {
   sel.innerHTML = (placeholder ? `<option value="">${placeholder}</option>` : "") +
@@ -128,6 +128,7 @@ async function onSubmit(e) {
   btn.style.opacity = ".7";
   try {
     await Promise.all([createBooking(b), sendToSheet(b)]);
+    track("generate_lead", { lead_source: "booking_form", tuition_type: b.mode });
   } catch (err) {
     console.error("Booking save failed", err);
     toast("Saved on WhatsApp. If it did not send, please call us.");
@@ -136,7 +137,14 @@ async function onSubmit(e) {
   btn.style.opacity = "";
 
   $("#doneId").textContent = "Booking ID: " + b.bookingNo;
-  $("#doneWa").href = waUrl;
+  // The drafted message has the student's name and phone, so keep it out of the link
+  // address (Google Analytics can log the address of outbound links).
+  $("#doneWa").href = "https://wa.me/" + SITE.whatsapp;
+  $("#doneWa").onclick = (ev) => {
+    ev.preventDefault();
+    const w = window.open(waUrl, "_blank");
+    try { if (w) w.opener = null; } catch (err) { /* ignore */ }
+  };
   form().style.display = "none";
   $("#bookDone").classList.add("show");
   $("#book").scrollIntoView({ behavior: "smooth", block: "start" });
